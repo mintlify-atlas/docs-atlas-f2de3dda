@@ -1,0 +1,49 @@
+---
+title: "Business NXT App Template"
+description: "Build apps for Business NXT with React Router v7, Visma Connect authentication, and the Visma Gaia design system — deployed on Cloudflare Workers."
+---
+
+Welcome to the Business NXT React Router App Template. This starter gives you everything you need to build production-ready apps that embed inside [Business NXT](https://www.visma.com/business-nxt/) — complete with authentication, a component library, data fetching, and one-command deployment to Cloudflare.
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Bootstrap your app and run it locally in under 5 minutes
+  </Card>
+  <Card title="Project structure" icon="folder-tree" href="/project-structure">
+    Understand how files and folders are organized
+  </Card>
+  <Card title="Authentication" icon="lock" href="/auth/visma-connect">
+    Set up Visma Connect OAuth2 and protect your routes
+  </Card>
+  <Card title="UI Components" icon="palette" href="/components/overview">
+    Explore the Gaia design system components included out of the box
+  </Card>
+  <Card title="Data & API" icon="database" href="/data/graphql">
+    Query Business NXT data via GraphQL with auto-generated types
+  </Card>
+  <Card title="Deployment" icon="cloud" href="/deployment/cloudflare">
+    Deploy to Cloudflare Workers with a single command
+  </Card>
+</CardGroup>
+
+## What's included
+
+The template combines a carefully chosen set of tools so you can focus on building features rather than plumbing:
+
+- **React Router v7** — file-based routing with SSR on Cloudflare Workers
+- **Visma Connect** — OAuth2 + PKCE authentication with automatic token refresh
+- **Visma Gaia** — Visma's design system via `@vsn-ux/gaia-styles` and Tailwind CSS v4
+- **GraphQL** — typed client with `graphql-request` and `graphql-codegen`
+- **TanStack Query** — server-state management and caching
+- **Business NXT Messaging** — react to selection, edit mode, and data refresh events from the host app
+- **Cloudflare Workers** — edge deployment via Wrangler
+
+## Create a new app
+
+Scaffold a new project from the template with a single command:
+
+```bash
+npx create-react-router@latest --template business-nxt/react-router-app-template
+```
+
+Then follow the [Quickstart](/quickstart) to configure authentication and start the dev server.

@@ -1,0 +1,86 @@
+---
+title: "UI Components overview"
+description: "Gaia-styled React components available in the Business NXT React Router App Template."
+---
+
+The template ships a set of ready-to-use React components built on the [Visma Gaia Design System](https://www.npmjs.com/package/@vsn-ux/gaia-styles). Every component follows Gaia's visual language and is wired to the design tokens provided by `@vsn-ux/gaia-styles` together with **Tailwind CSS v4**.
+
+Components available in `app/components/ui/`: `alert`, `avatar`, `badge`, `button`, `card`, `checkbox`, `input`, `progress`, `radio-group`, `select`, `switch`, `tabs`, `textarea`, `tooltip`.
+
+## Design system foundation
+
+### Gaia styles and Tailwind CSS v4
+
+Gaia styles are imported once at the application root in `app/app.css`:
+
+```css app/app.css
+@import '@vsn-ux/gaia-styles/tailwindcss';
+```
+
+This single import makes all Gaia design tokens, base styles, and component CSS classes available across the entire application. Tailwind utility classes can be composed freely alongside Gaia classes.
+
+### CSS class naming pattern
+
+Gaia uses a [BEM](https://getbem.com/)-based naming convention prefixed with `ga-`:
+
+| Pattern | Purpose | Example |
+|---|---|---|
+| `ga-component` | Base element | `ga-button` |
+| `ga-component--variant` | Modifier/variant | `ga-button--primary` |
+| `ga-component__element` | Child element | `ga-checkbox__label` |
+
+When adapting or building components, reference the source styles at:
+
+```
+node_modules/@vsn-ux/gaia-styles/src/styles/components/
+```
+
+## Component architecture
+
+Components are based on the [shadcn/ui](https://ui.shadcn.com/docs/components) structure — each file in `app/components/ui/` is a thin wrapper that replaces shadcn's Tailwind utility classes with the equivalent Gaia CSS classes. Radix UI primitives are used for accessible behaviour where applicable (Avatar, Tabs, Tooltip).
+
+<Note>
+  Components are intentionally kept simple and owned by the project. You are expected to read and modify the source files directly rather than treating them as a black-box library.
+</Note>
+
+## Adding a new component
+
+<Steps>
+  <Step title="Install the shadcn/ui base">
+    ```bash
+    npx shadcn@latest add <component-name>
+    ```
+    This writes the component into `app/components/ui/`.
+  </Step>
+  <Step title="Swap in Gaia CSS classes">
+    Open the generated file and replace Tailwind utility classes with the corresponding `ga-*` classes from the Gaia component stylesheet.
+  </Step>
+  <Step title="Verify against the Gaia source">
+    Check the available modifiers and element classes in:
+    ```
+    node_modules/@vsn-ux/gaia-styles/src/styles/components/<component>.css
+    ```
+  </Step>
+</Steps>
+
+## Live showcase
+
+During development, navigate to the `/components` route to see every component rendered with all its variants and states:
+
+```
+https://app.localtest.me:5173/components
+```
+
+## Available components
+
+<CardGroup cols={2}>
+  <Card title="Form elements" icon="pen-to-square" href="/components/form-elements">
+    Input, Textarea, Checkbox, Radio, Switch, Select
+  </Card>
+  <Card title="Feedback components" icon="bell" href="/components/feedback">
+    Alert, Badge, Progress, Tooltip
+  </Card>
+  <Card title="Layout components" icon="table-columns" href="/components/layout">
+    Button, Card, Avatar, Tabs
+  </Card>
+</CardGroup>

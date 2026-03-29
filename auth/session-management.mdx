@@ -1,0 +1,189 @@
+---
+title: "Session management"
+description: "How sessions are stored, read, and kept fresh in the Business NXT app template."
+---
+
+Sessions are stored in a signed, HTTP-only cookie named `__session`. The cookie is valid for 180 days and is created with `SameSite=None; Secure` so it works inside the Business NXT iframe.
+
+## Reading the session on the server
+
+### `getUser(context)`
+
+Returns the `UserInfo` stored in the session, or `undefined` if no session exists. Does **not** check whether the access token is still valid — use `getUserWithAccessToken()` instead when you need a valid token.
+
+```typescript
+import { getUser } from "~/.server/services/auth";
+import type { LoaderFunctionArgs } from "react-router";
+
+export async function loader(ctx: LoaderFunctionArgs) {
+  const user = await getUser(ctx);
+  // user is UserInfo | undefined
+}
+```
+
+<ParamField path="context" type="LoaderFunctionArgs | ActionFunctionArgs" required>
+  The React Router loader or action context. Used to read the request cookie and access Cloudflare environment bindings.
+</ParamField>
+
+Returns `UserInfo | undefined`.
+
+---
+
+### `getUserWithAccessToken(context)`
+
+Returns the current user along with a `Set-Cookie` header value if the access token was refreshed. Use this in any loader that needs to call the Business NXT GraphQL API.
+
+```typescript
+import { getUserWithAccessToken } from "~/.server/services/auth";
+
+export async function loader(ctx: LoaderFunctionArgs) {
+  const { user, cookie } = await getUserWithAccessToken(ctx);
+
+  return Response.json(
+    { user },
+    { headers: cookie ? { "Set-Cookie": cookie } : {} }
+  );
+}
+```
+
+<ParamField path="context" type="LoaderFunctionArgs | ActionFunctionArgs" required>
+  The React Router loader or action context.
+</ParamField>
+
+Returns `{ user: UserInfo | null, cookie: string | null }`.
+
+- `user` — The current `UserInfo`, or `null` if there is no session or if a token refresh failed.
+- `cookie` — A serialized `Set-Cookie` header value to set on the response when the token was refreshed, or `null` if no refresh occurred.
+
+<Note>
+  Always forward the `cookie` value in your response headers when it is non-null. If you omit it the browser will not receive the updated token and the next request will trigger another (unnecessary) refresh.
+</Note>
+
+## Automatic token refresh
+
+<Note>
+  The access token is considered expired when it has fewer than **5 minutes** remaining (`expires_at - Date.now() < 5 * 60 * 1000`). `getUserWithAccessToken()` detects this and calls `refreshToken()` automatically before returning.
+</Note>
+
+The `_protected.tsx` layout sets a client-side timer to proactively revalidate the loader **3 minutes before** the access token expires:
+
+```typescript
+useEffect(() => {
+  if (user) {
+    // revalidate when there are 3 minutes left
+    const time = user.expires_at - Date.now() - 180000;
+    if (time > 0) {
+      const timeout = setTimeout(() => {
+        revalidate();
+      }, time);
+      return () => clearTimeout(timeout);
+    } else {
+      revalidate();
+    }
+  }
+}, [user, revalidate]);
+```
+
+This means a fresh access token is almost always available before it actually expires — the server-side 5-minute threshold acts as a safety net for requests that arrive before the timer fires.
+
+## `refreshToken(context)`
+
+Called internally by `getUserWithAccessToken()`. Posts the stored refresh token to Visma Connect, updates the session with the new access token, and returns the committed cookie.
+
+```typescript
+import { refreshToken } from "~/.server/services/auth";
+
+const { update, cookie } = await refreshToken(ctx);
+// update — updated UserInfo, or null if refresh failed
+// cookie — serialized Set-Cookie value, or null if refresh failed
+```
+
+<ParamField path="context" type="LoaderFunctionArgs | ActionFunctionArgs" required>
+  The React Router loader or action context.
+</ParamField>
+
+Returns `{ update: UserInfo | null, cookie: string | null }`.
+
+If the user has no `refresh_token` in their session, or if the Visma Connect token endpoint returns an error, both fields are `null` and an error is logged to the console.
+
+## Session destruction
+
+`destroySession` is called in two situations:
+
+| Situation | Route |
+|---|---|
+| Explicit logout | `auth.logout.tsx` |
+| `sub` mismatch (wrong user in session) | `_protected.tsx` loader |
+
+### Logout
+
+`/auth/logout` destroys the session and redirects to `/`. It handles both regular navigation and AJAX requests:
+
+```typescript
+// GET /auth/logout — browser navigation
+export async function loader(ctx: LoaderFunctionArgs) {
+  const cookie = await destroySession(ctx);
+  return redirect("/", { headers: { "Set-Cookie": cookie } });
+}
+
+// POST /auth/logout?ajax — programmatic logout
+export async function action(ctx: ActionFunctionArgs) {
+  if (ctx.request.url.includes("ajax")) {
+    return Response.json(
+      { message: "Logged out" },
+      { status: 200, headers: { "Set-Cookie": await destroySession(ctx) } }
+    );
+  }
+  return redirect("/", {
+    headers: { "Set-Cookie": await destroySession(ctx) },
+  });
+}
+```
+
+### Re-authentication
+
+`/auth/reauth` destroys the session and redirects to `/auth/login`, forcing the user to go through the full Visma Connect login flow again:
+
+```typescript
+export async function loader(ctx: LoaderFunctionArgs) {
+  return redirect("/auth/login", {
+    headers: { "set-cookie": await destroySession(ctx) },
+  });
+}
+```
+
+### `sub` mismatch
+
+If Business NXT passes a `?sub=` query parameter that does not match the `sub` in the current session, `_protected.tsx` destroys the session so the correct user can authenticate:
+
+```typescript
+if (user && sub && sub !== user?.sub) {
+  const cookie = await destroySession(ctx);
+  return Response.json(
+    { user: null },
+    { headers: { "Set-Cookie": cookie } }
+  );
+}
+```
+
+## Cookie configuration
+
+The session cookie is configured in `session.ts`:
+
+```typescript
+createCookieSessionStorage({
+  cookie: {
+    name: "__session",
+    sameSite: "none",   // required for cross-site iframe embedding
+    path: "/",
+    httpOnly: true,
+    secrets: [env.SESSION_SECRET],
+    secure: true,
+    maxAge: 24 * 60 * 60 * 180, // 180 days
+  },
+});
+```
+
+<Warning>
+  `SESSION_SECRET` must be set in `.dev.vars` (development) and your Cloudflare Worker secrets (production). The app will throw at startup if this variable is missing.
+</Warning>

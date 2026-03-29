@@ -1,0 +1,175 @@
+---
+title: "GraphQL"
+description: "How to query the Business NXT GraphQL API using the typed SDK and code generation."
+---
+
+The template proxies all GraphQL requests through the `/api/graphql` route. The server-side handler attaches the authenticated user's `access_token` and forwards the request to `https://business.visma.net/api/graphql`. Your client code never holds or sends the token directly.
+
+## How the proxy works
+
+`app/routes/api.graphql.ts` handles every `POST` to `/api/graphql`:
+
+```typescript
+// app/routes/api.graphql.ts
+export async function action(context: ActionFunctionArgs) {
+  const { request } = context;
+  const headers = new Headers(request.headers);
+  const session = await getSession(context);
+  const user = session.get("user");
+
+  if (!user) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
+  headers.set("Authorization", `Bearer ${user.access_token}`);
+
+  const response = await fetch("https://business.visma.net/api/graphql", {
+    method: request.method,
+    headers: {
+      ...Object.fromEntries(headers),
+      "Content-Type": "application/json",
+    },
+    body: request.body,
+    // @ts-ignore
+    duplex: "half",
+  });
+
+  const data = await response.json();
+  return Response.json(data);
+}
+```
+
+A `GET` request to `/api/graphql` redirects to the hosted GraphiQL explorer at `https://docs.business.visma.net/graphiql/`.
+
+## createGraphQLSDK
+
+`createGraphQLSDK()` builds a fully typed client that points at the local `/api/graphql` proxy. It uses `graphql-request` under the hood and includes `credentials: "include"` so session cookies are forwarded automatically.
+
+```typescript
+// app/gql/createGraphQLSDK.ts
+import { GraphQLClient } from "graphql-request";
+import { getSdk } from "./graphql";
+
+export const createGraphQLSDK = () => {
+  const url = new URL("/api/graphql", window.location.href);
+  const client = new GraphQLClient(url.toString(), {
+    mode: "cors",
+    credentials: "include",
+    cache: "no-cache",
+  });
+  return getSdk(client);
+};
+```
+
+The return value of `createGraphQLSDK()` is the generated `Sdk` type — an object with one method per operation defined in `app/queries/`.
+
+## Adding a new query
+
+<Steps>
+  <Step title="Write a .graphql file">
+    Create a new file in `app/queries/`. The filename conventionally matches the operation name.
+
+    ```graphql
+    # app/queries/Query_GetAvailableCompanies.graphql
+    query getAvailableCompanies {
+      availableCompanies {
+        items {
+          name
+          vismaNetCompanyId
+          vismaNetCustomerId
+        }
+      }
+    }
+    ```
+  </Step>
+
+  <Step title="Run codegen">
+    Generate the TypeScript types and SDK method:
+
+    ```bash
+    pnpm codegen
+    ```
+
+    This reads every file matching `app/queries/*.graphql` and writes the output to `app/gql/graphql.ts`.
+  </Step>
+
+  <Step title="Use the generated SDK">
+    Call the generated method via `createGraphQLSDK()` inside a TanStack Query `queryFn`:
+
+    ```tsx
+    import { useQuery } from "@tanstack/react-query";
+    import { createGraphQLSDK } from "~/gql/createGraphQLSDK";
+
+    const availableCompanies = useQuery({
+      queryKey: ["availableCompanies", user?.sub],
+      queryFn: async () => {
+        const sdk = createGraphQLSDK();
+        const companies = await sdk.getAvailableCompanies();
+        return companies.availableCompanies?.items;
+      },
+      enabled: !!user?.sub,
+    });
+    ```
+
+    The result is typed as `GetAvailableCompaniesQuery` — no manual type assertions needed.
+  </Step>
+</Steps>
+
+## Generated types
+
+After running codegen, `app/gql/graphql.ts` contains the typed query result:
+
+```typescript
+// auto-generated — do not edit manually
+export type GetAvailableCompaniesQueryVariables = Exact<{ [key: string]: never; }>;
+
+export type GetAvailableCompaniesQuery = {
+  availableCompanies?: {
+    items?: Array<{
+      name?: string | null;
+      vismaNetCompanyId?: any | null;
+      vismaNetCustomerId?: any | null;
+    }> | null;
+  } | null;
+};
+```
+
+## codegen.ts configuration
+
+```typescript
+// codegen.ts
+import type { CodegenConfig } from "@graphql-codegen/cli";
+
+const config: CodegenConfig = {
+  overwrite: true,
+  schema: "./schema.graphql",
+  documents: ["app/queries/*.ts", "app/queries/*.tsx", "app/queries/*.graphql"],
+  ignoreNoDocuments: true,
+  generates: {
+    "app/gql/graphql.ts": {
+      plugins: [
+        "typescript",
+        "typescript-operations",
+        "typescript-graphql-request",
+      ],
+      config: {
+        onlyOperationTypes: true,
+        rawRequest: false,
+        preResolveTypes: true,
+        skipTypename: true,
+        skipDocumentsValidation: true,
+        addInfiniteQuery: false,
+        documentMode: "documentNode",
+      },
+    },
+  },
+};
+
+export default config;
+```
+
+The `typescript-graphql-request` plugin is responsible for generating the `getSdk` function that `createGraphQLSDK` wraps.
+
+<Note>
+  Run `pnpm update-schema` to fetch a fresh copy of the Business NXT GraphQL schema into `schema.graphql`. Do this whenever you need to query newly added fields or types.
+</Note>

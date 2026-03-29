@@ -1,0 +1,172 @@
+---
+title: "Business NXT messaging"
+description: "Receive and send messages between your app and the Business NXT host using @business-nxt/app-messaging-react."
+---
+
+When your app runs embedded inside Business NXT, the host frame sends messages describing the current UI context — which table row is selected, whether the user is in edit mode, and so on. The `@business-nxt/app-messaging-react` package exposes React hooks and a function to communicate with the host.
+
+<Note>
+  Full messaging functionality is only available when the app is embedded inside Business NXT. When running standalone (e.g. during local development outside the Business NXT shell), `useSelection()` returns `null` and `useEditStatus()` returns `null`.
+</Note>
+
+## Hooks and functions
+
+### useSelection
+
+Returns the current row selection sent by the Business NXT host.
+
+```tsx
+import { useSelection } from "@business-nxt/app-messaging-react";
+
+const selection = useSelection();
+
+// selection is null when not embedded in Business NXT
+if (selection) {
+  console.log(selection.table); // e.g. "Customer"
+}
+```
+
+The `selection` object includes at minimum a `table` field identifying the active Business NXT table. The template uses `selection` to gate the "Refresh Data" button and to target the `refresh-data-request` message:
+
+```tsx
+// app/routes/_index.tsx
+{selection && (
+  <Button
+    type="button"
+    onClick={async () => {
+      await SendMessage({
+        messageType: "refresh-data-request",
+        table: selection?.table,
+      });
+    }}
+  >
+    Refresh Data in {selection?.table}
+  </Button>
+)}
+```
+
+---
+
+### useEditStatus
+
+Returns the current edit-mode status from the Business NXT host. When the user opens a record for editing, Business NXT sets `editStatus.editing` to `true` and `editStatus.messageType` to `"edit-session"`.
+
+```tsx
+import { useEditStatus } from "@business-nxt/app-messaging-react";
+
+const editStatus = useEditStatus();
+```
+
+The template uses `editStatus` in two places:
+
+**`_protected.tsx` — layout-level opacity and pointer blocking:**
+
+```tsx
+// app/routes/_protected.tsx
+import { useEditStatus } from "@business-nxt/app-messaging-react";
+import { cn } from "~/lib/utils";
+
+const editStatus = useEditStatus();
+
+<div
+  className={cn(
+    "flex flex-1 flex-col h-screen transition-opacity relative overflow-x-hidden scrollbar-",
+    {
+      "pointer-events-none": editStatus?.editing,
+      "opacity-0": editStatus?.messageType !== "edit-session",
+    }
+  )}
+>
+  {/* app content */}
+</div>
+```
+
+The entire app is hidden (`opacity-0`) until Business NXT confirms the edit-session context via `messageType === "edit-session"`. Once confirmed, the app fades in. While the user is actively editing a record, `pointer-events-none` prevents accidental interaction.
+
+**`_protected.protected-demo.tsx` — disabling individual buttons:**
+
+```tsx
+// app/routes/_protected.protected-demo.tsx
+const editStatus = useEditStatus();
+
+<Button
+  type="button"
+  disabled={editStatus?.editing}
+  onClick={async () => {
+    await SendMessage({
+      messageType: "refresh-data-request",
+      table: selection?.table,
+    });
+  }}
+>
+  Refresh Data in {selection?.table}
+</Button>
+```
+
+---
+
+### SendMessage
+
+Sends a message to the Business NXT host. It is an async function, not a hook.
+
+```tsx
+import { SendMessage } from "@business-nxt/app-messaging-react";
+
+await SendMessage({
+  messageType: "refresh-data-request",
+  table: selection?.table,
+});
+```
+
+<ParamField path="messageType" type="string" required>
+  The type of message to send to the host. Use `"refresh-data-request"` to ask Business NXT to reload the data in the specified table view.
+</ParamField>
+
+<ParamField path="table" type="string">
+  The Business NXT table name to target. Typically sourced from `useSelection().table`.
+</ParamField>
+
+---
+
+## The `sub` query parameter
+
+Business NXT passes a `?sub=<userId>` query parameter when embedding your app. This is the OIDC subject identifier of the currently logged-in Business NXT user.
+
+The `_protected.tsx` loader reads this parameter and compares it against the user stored in the session:
+
+```tsx
+// app/routes/_protected.tsx
+export async function loader(ctx: Route.LoaderArgs) {
+  const { user, cookie } = await getUserWithAccessToken(ctx);
+  const params = new URL(ctx.request.url).searchParams;
+  const sub = params.get("sub");
+
+  if (user && sub && sub !== user?.sub) {
+    const cookie = await destroySession(ctx);
+    return Response.json(
+      { user: null },
+      { headers: { "Set-Cookie": cookie } }
+    );
+  }
+
+  return Response.json(
+    { user },
+    { headers: cookie ? { "Set-Cookie": cookie } : {} }
+  );
+}
+```
+
+If `sub` in the URL does not match `user.sub` in the session, the session is destroyed and the user is treated as signed out. This prevents one user's session from being used in another user's Business NXT context — for example after a user switch in the host application.
+
+<Note>
+  The index route (`_index.tsx`) also reads all URL search params and displays them for debugging:
+
+  ```tsx
+  const [searchParams] = useSearchParams();
+  const params = Object.fromEntries(searchParams.entries());
+  // ...
+  <pre>{JSON.stringify({ selection, params, editStatus }, null, 2)}</pre>
+  ```
+
+  This makes it easy to inspect what Business NXT is passing to your app during development.
+</Note>

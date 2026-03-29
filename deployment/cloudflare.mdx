@@ -1,0 +1,93 @@
+---
+title: "Deploy to Cloudflare"
+description: "Build and deploy your Business NXT app as a Cloudflare Worker with static assets served from Workers Assets."
+---
+
+The template runs React Router v7 in server-side rendering (SSR) mode as a Cloudflare Worker. The server entry point (`./build/server/index.js`) handles all SSR requests, while compiled client assets are served directly from Cloudflare Workers Assets (`./build/client`), bypassing the Worker for static files.
+
+The `react-router.config.ts` has SSR enabled by default:
+
+```typescript
+export default {
+  ssr: true,
+} satisfies Config;
+```
+
+<Note>
+  You must be authenticated with Wrangler before deploying. Run `wrangler login` to authenticate with your Cloudflare account.
+</Note>
+
+## Deploy workflow
+
+<Steps>
+  <Step title="Install dependencies">
+    Install project dependencies using pnpm:
+
+    ```bash
+    pnpm install
+    ```
+  </Step>
+
+  <Step title="Build and deploy">
+    Run the deploy script, which builds the app and then deploys it to Cloudflare:
+
+    ```bash
+    pnpm deploy
+    ```
+
+    This runs `react-router build && wrangler deploy` in sequence — first compiling the React Router app, then uploading the Worker and assets to Cloudflare.
+  </Step>
+
+  <Step title="Send your URL to Business NXT">
+    In order to publish your app in production, send the URL you want published to [ole@on-it.no](mailto:ole@on-it.no?subject=Business%20NXT%20Apps%20Publishing%20Request).
+  </Step>
+</Steps>
+
+## Wrangler configuration
+
+The `wrangler.jsonc` file configures how your Worker is deployed:
+
+```json
+{
+  "name": "business-nxt-app-template",
+  "compatibility_date": "2025-02-24",
+  "main": "./build/server/index.js",
+  "assets": {
+    "directory": "./build/client"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "placement": {
+    "mode": "smart"
+  }
+}
+```
+
+| Field | Value | Description |
+| ----- | ----- | ----------- |
+| `name` | `business-nxt-app-template` | The Worker name in your Cloudflare account. |
+| `main` | `./build/server/index.js` | The SSR Worker entry point produced by the build. |
+| `assets.directory` | `./build/client` | Client-side assets served directly from Workers Assets. |
+| `placement.mode` | `smart` | Enables [Smart Placement](https://developers.cloudflare.com/workers/configuration/smart-placement/), which runs your Worker closest to your back-end services rather than the end user. |
+| `observability.enabled` | `true` | Enables built-in Workers observability for logging and tracing. |
+
+## Running locally with Wrangler
+
+To simulate the Cloudflare runtime locally (including bindings and environment variables from `.dev.vars`), use:
+
+```bash
+pnpm start
+```
+
+This runs `wrangler dev`, which starts the miniflare-powered local server. This is different from `pnpm dev` (which uses the Vite dev server) — `pnpm start` more closely matches the production Cloudflare environment.
+
+## Generating Cloudflare binding types
+
+After adding new bindings (environment variables, KV namespaces, D1 databases, etc.) to `wrangler.jsonc`, regenerate the TypeScript types:
+
+```bash
+pnpm cf-typegen
+```
+
+This runs `wrangler types` and updates `worker-configuration.d.ts` with the latest `Env` interface reflecting your current bindings. Commit the updated file so TypeScript can validate environment variable access throughout your app.

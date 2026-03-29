@@ -1,0 +1,175 @@
+---
+title: "Visma Connect"
+description: "Configure Visma Connect OAuth 2.0 authentication for your Business NXT app."
+---
+
+The template uses [Visma Connect](https://connect.visma.com) as its identity provider via the `VismaStrategy` class, which wraps `remix-auth-oauth2` with PKCE and the correct Visma endpoints pre-configured.
+
+## Developer Portal setup
+
+<Steps>
+  <Step title="Create a new web application">
+    Go to the [Visma Developer Portal](https://oauth.developers.visma.com/service-registry/) and create a new **web application**.
+  </Step>
+
+  <Step title="Set the redirect URI">
+    Add the callback URL for your environment. During local development use:
+
+    ```
+    https://app.localtest.me:5173/auth/visma-connect/callback
+    ```
+
+    In production the callback URL is derived automatically from the incoming request: `https://<your-domain>/auth/visma-connect/callback`.
+  </Step>
+
+  <Step title="Configure grant type and token settings">
+    - Set **Grant Type** to `Authorization Code with PKCE`
+    - Enable **Offline Access** (required for refresh tokens)
+    - Do **NOT** enable `ID token returned in front-channel (Hybrid Flow)`
+    - Set a sane **Refresh Token Expiry** — 365 days is recommended
+
+    <Warning>
+      Enabling the Hybrid Flow will break authentication. The template only handles the Authorization Code with PKCE flow.
+    </Warning>
+  </Step>
+
+  <Step title="Copy your client credentials">
+    Copy the **Client ID** and **Client Secret** from the portal and add them to your `.dev.vars` file (see below).
+  </Step>
+</Steps>
+
+## Environment variables
+
+Create a `.dev.vars` file in the project root with the following values:
+
+```json .dev.vars
+{
+  "SESSION_SECRET": "a-long-random-secret-string",
+  "VISMA_CLIENT_ID": "<your-client-id>",
+  "VISMA_CLIENT_SECRET": "<your-client-secret>"
+}
+```
+
+<Note>
+  `SESSION_SECRET` is used to sign the session cookie. Use a cryptographically random string and never commit it to source control.
+</Note>
+
+## Scopes
+
+The authenticator requests the following scopes by default:
+
+```
+openid profile email offline_access business-graphql-api:access-group-based
+```
+
+| Scope | Purpose |
+|---|---|
+| `openid` | Required for OpenID Connect — returns a `sub` identifier |
+| `profile` | Returns name, given name, family name, and picture |
+| `email` | Returns the user's email address |
+| `offline_access` | Issues a refresh token so sessions can be renewed without re-login |
+| `business-graphql-api:access-group-based` | Grants access to the Business NXT GraphQL API |
+
+## `VismaStrategy` class
+
+`VismaStrategy` extends `OAuth2Strategy` from `remix-auth-oauth2` and pre-configures the Visma Connect authorization, token, and revocation endpoints with PKCE (S256 code challenge method).
+
+```typescript
+import { VismaStrategy } from "~/.server/services/auth";
+
+const strategy = new VismaStrategy({
+  clientID: env.VISMA_CLIENT_ID,
+  clientSecret: env.VISMA_CLIENT_SECRET,
+  callbackURL: "https://app.localtest.me:5173/auth/visma-connect/callback",
+  scope: "openid profile email offline_access business-graphql-api:access-group-based",
+});
+```
+
+You do not need to instantiate `VismaStrategy` directly — the `authenticator()` factory in `auth.ts` creates it automatically from your environment variables.
+
+### `VismaStrategyOptions`
+
+<ParamField path="clientID" type="string" required>
+  The OAuth 2.0 client ID from the Visma Developer Portal.
+</ParamField>
+
+<ParamField path="clientSecret" type="string" required>
+  The OAuth 2.0 client secret from the Visma Developer Portal.
+</ParamField>
+
+<ParamField path="callbackURL" type="string" required>
+  The redirect URI registered in the Visma Developer Portal. The `authenticator()` factory derives this automatically from the current request URL, so you only need to set it manually when constructing the strategy outside of the factory.
+</ParamField>
+
+<ParamField path="scope" type="string">
+  Space-separated list of OAuth 2.0 scopes. Defaults to the full scope string shown above when using the `authenticator()` factory.
+</ParamField>
+
+## `UserInfo` type
+
+After a successful login the strategy fetches the Visma Connect userinfo endpoint and stores the result — along with the access token and its expiry — in the session.
+
+```typescript
+export type UserInfo = {
+  sub: string;
+  email: string;
+  email_verified: boolean;
+  locale: string;
+  name: string;
+  given_name: string;
+  family_name: string;
+  created_at: number;
+  updated_at: number;
+  picture: string;
+  access_token: string;
+  expires_at: number;
+};
+```
+
+<ResponseField name="sub" type="string" required>
+  Unique subject identifier for the user. Stable across sessions and used to detect account mismatches.
+</ResponseField>
+
+<ResponseField name="email" type="string" required>
+  The user's email address.
+</ResponseField>
+
+<ResponseField name="email_verified" type="boolean" required>
+  Whether the email address has been verified with Visma Connect.
+</ResponseField>
+
+<ResponseField name="name" type="string" required>
+  The user's full display name.
+</ResponseField>
+
+<ResponseField name="given_name" type="string" required>
+  The user's first name.
+</ResponseField>
+
+<ResponseField name="family_name" type="string" required>
+  The user's last name.
+</ResponseField>
+
+<ResponseField name="locale" type="string" required>
+  The user's preferred locale (e.g. `"en"`, `"nb"`).
+</ResponseField>
+
+<ResponseField name="picture" type="string" required>
+  URL of the user's profile picture.
+</ResponseField>
+
+<ResponseField name="created_at" type="number" required>
+  Unix timestamp (milliseconds) of when the Visma Connect account was created.
+</ResponseField>
+
+<ResponseField name="updated_at" type="number" required>
+  Unix timestamp (milliseconds) of the last profile update.
+</ResponseField>
+
+<ResponseField name="access_token" type="string" required>
+  The current OAuth 2.0 access token. Use this to make authenticated requests to the Business NXT GraphQL API.
+</ResponseField>
+
+<ResponseField name="expires_at" type="number" required>
+  Unix timestamp (milliseconds) at which the access token expires. The session layer uses this value to trigger automatic token refresh.
+</ResponseField>

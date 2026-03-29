@@ -1,0 +1,258 @@
+---
+title: "Layout components"
+description: "Button, Card, Avatar, and Tabs components for structuring application UI."
+---
+
+## Button
+
+`Button` renders a Gaia button element (`ga-button`). Variants and sizes are resolved via `class-variance-authority` and applied as Gaia modifier classes. The `asChild` prop delegates rendering to a child element using the Radix `Slot` primitive, which is useful for rendering a button-styled `<Link>`.
+
+```tsx
+import { Button } from "~/components/ui/button";
+
+{/* Variants */}
+<Button variant="default">Primary Button</Button>
+<Button variant="secondary">Secondary Button</Button>
+<Button variant="ghost">Ghost Button</Button>
+<Button variant="transparent">Transparent Button</Button>
+
+{/* Disabled */}
+<Button variant="default" disabled>Disabled Button</Button>
+
+{/* Icon-only */}
+<Button variant="default" size="icon">🔥</Button>
+
+{/* Render as a link */}
+<Button asChild variant="secondary">
+  <a href="/dashboard">Go to dashboard</a>
+</Button>
+```
+
+### Props
+
+<ParamField body="variant" type="string" default="default">
+  Visual style of the button.
+
+  - `default` — `ga-button--primary`
+  - `secondary` — `ga-button--secondary`
+  - `ghost` — `ga-button--ghost`
+  - `transparent` — `ga-button--transparent`
+</ParamField>
+
+<ParamField body="size" type="string" default="default">
+  Size modifier applied to the button.
+
+  - `default` — no modifier, standard button size
+  - `icon` — `ga-button--icon-only`, square button for icon-only usage
+</ParamField>
+
+<ParamField body="asChild" type="boolean" default="false">
+  When `true`, the `Button` delegates its rendering to its immediate child element via the Radix `Slot` primitive. The child receives all button props and Gaia classes. Use this to render a `<Link>` or `<a>` with button styling.
+</ParamField>
+
+<ParamField body="disabled" type="boolean">
+  Disables the button. Forwarded to the underlying `<button>` element (or child when `asChild` is `true`).
+</ParamField>
+
+---
+
+## Card
+
+`Card` is a generic surface container with `ga-card` as its base class. Sub-components `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, and `CardFooter` provide structured layout slots using standard Tailwind spacing.
+
+```tsx
+import { Card } from "~/components/ui/card";
+
+{/* Default */}
+<Card variant="default">
+  <div className="p-4">
+    <h3 className="font-semibold mb-2">Default Card</h3>
+    <p>This is a default card with some content.</p>
+  </div>
+</Card>
+
+{/* Selectable (interactive hover state) */}
+<Card variant="selectable">
+  <div className="p-4">
+    <h3 className="font-semibold mb-2">Selectable Card</h3>
+    <p>This card can be selected.</p>
+  </div>
+</Card>
+
+{/* Selected (active/chosen state) */}
+<Card variant="selected">
+  <div className="p-4">
+    <h3 className="font-semibold mb-2">Selected Card</h3>
+    <p>This card is currently selected.</p>
+  </div>
+</Card>
+```
+
+### Using sub-components
+
+```tsx
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+  CardContent,
+  CardFooter,
+} from "~/components/ui/card";
+
+<Card>
+  <CardHeader>
+    <CardTitle>Card title</CardTitle>
+    <CardDescription>Brief description of the card content.</CardDescription>
+  </CardHeader>
+  <CardContent>
+    <p>Main card body.</p>
+  </CardContent>
+  <CardFooter>
+    <Button>Action</Button>
+  </CardFooter>
+</Card>
+```
+
+### Props
+
+<ParamField body="variant" type="string" default="default">
+  Visual state of the card.
+
+  - `default` — base `ga-card` style, no modifier
+  - `selectable` — `ga-card--selectable`, shows interactive hover affordance
+  - `selected` — `ga-card--selected`, highlighted active/chosen state
+  - `disabled` — `ga-card--disabled`, muted appearance for non-interactive cards
+</ParamField>
+
+---
+
+## Avatar
+
+`Avatar` is built on `@radix-ui/react-avatar` and renders an image with an automatic text fallback. The `size` prop controls the Gaia size modifier on the root element.
+
+```tsx
+import { Avatar, AvatarImage, AvatarFallback } from "~/components/ui/avatar";
+
+{/* With image and fallback */}
+<Avatar>
+  <AvatarImage src="https://example.com/user.jpg" alt="User name" />
+  <AvatarFallback>AB</AvatarFallback>
+</Avatar>
+
+{/* Sizes */}
+<Avatar size="small">
+  <AvatarFallback>S</AvatarFallback>
+</Avatar>
+
+<Avatar>
+  <AvatarFallback>AB</AvatarFallback>
+</Avatar>
+
+<Avatar size="large">
+  <AvatarFallback>LG</AvatarFallback>
+</Avatar>
+```
+
+### Avatar props
+
+<ParamField body="size" type="string" default="default">
+  Controls the Gaia size modifier on the avatar root.
+
+  - `default` — base `ga-avatar` style
+  - `small` — `ga-avatar--small`
+  - `large` — `ga-avatar--large`
+</ParamField>
+
+### AvatarImage props
+
+`AvatarImage` accepts all props from `@radix-ui/react-avatar` Image primitive (including `src` and `alt`). It fills the avatar container with `aspect-square h-full w-full`.
+
+### AvatarFallback props
+
+`AvatarFallback` accepts all props from `@radix-ui/react-avatar` Fallback primitive. Render up to two initials as children; they are centred inside the avatar circle.
+
+---
+
+## Tabs
+
+`Tabs` is built on `@radix-ui/react-tabs`. The layout orientation and optional keyline decoration are controlled on the `TabsList` component via the `orientation` and `keyline` props, which map to Gaia modifier classes.
+
+```tsx
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "~/components/ui/tabs";
+
+{/* Horizontal tabs with keyline */}
+<Tabs defaultValue="tab1">
+  <TabsList orientation="horizontal" keyline>
+    <TabsTrigger value="tab1">First Tab</TabsTrigger>
+    <TabsTrigger value="tab2">Second Tab</TabsTrigger>
+    <TabsTrigger value="tab3">Third Tab</TabsTrigger>
+    <TabsTrigger value="tab4" disabled>Disabled Tab</TabsTrigger>
+  </TabsList>
+  <TabsContent value="tab1">
+    <p className="p-4">Content for the first tab.</p>
+  </TabsContent>
+  <TabsContent value="tab2">
+    <p className="p-4">Content for the second tab.</p>
+  </TabsContent>
+  <TabsContent value="tab3">
+    <p className="p-4">Content for the third tab.</p>
+  </TabsContent>
+</Tabs>
+```
+
+<Tabs>
+  <Tab title="Horizontal">
+    ```tsx
+    <Tabs defaultValue="a">
+      <TabsList orientation="horizontal" keyline>
+        <TabsTrigger value="a">Tab A</TabsTrigger>
+        <TabsTrigger value="b">Tab B</TabsTrigger>
+      </TabsList>
+      <TabsContent value="a">Content A</TabsContent>
+      <TabsContent value="b">Content B</TabsContent>
+    </Tabs>
+    ```
+  </Tab>
+  <Tab title="Vertical">
+    ```tsx
+    <Tabs defaultValue="a">
+      <TabsList orientation="vertical">
+        <TabsTrigger value="a">Tab A</TabsTrigger>
+        <TabsTrigger value="b">Tab B</TabsTrigger>
+      </TabsList>
+      <TabsContent value="a">Content A</TabsContent>
+      <TabsContent value="b">Content B</TabsContent>
+    </Tabs>
+    ```
+  </Tab>
+</Tabs>
+
+### TabsList props
+
+<ParamField body="orientation" type="string" default="horizontal">
+  Layout direction of the tab list.
+
+  - `horizontal` — `ga-tabs--horizontal`
+  - `vertical` — `ga-tabs--vertical`
+</ParamField>
+
+<ParamField body="keyline" type="boolean">
+  When `true`, applies `ga-tabs--keyline` which renders a bottom border line beneath the tab strip.
+</ParamField>
+
+### TabsTrigger props
+
+<ParamField body="value" type="string" required>
+  Identifier that links the trigger to its corresponding `TabsContent`. Must be unique within the `Tabs` root.
+</ParamField>
+
+<ParamField body="disabled" type="boolean">
+  Applies `ga-tabs__tab--disabled` and prevents the tab from being activated.
+</ParamField>
+
+### TabsContent props
+
+<ParamField body="value" type="string" required>
+  Identifier that matches the `value` on the corresponding `TabsTrigger`. The content panel is shown only when its value matches the active tab.
+</ParamField>

@@ -1,0 +1,171 @@
+---
+title: "Protected routes"
+description: "Use the _protected layout to restrict routes to authenticated users."
+---
+
+All routes that require a logged-in user are nested under the `_protected.tsx` layout. The layout checks session state on every navigation and renders a login prompt when no valid session exists — your route component only renders when the user is authenticated.
+
+## How it works
+
+React Router's file-based routing uses the `_protected` prefix as a pathless layout segment. Any file named `_protected.<something>.tsx` is rendered inside the `_protected.tsx` layout without adding `_protected` to the URL.
+
+```
+app/routes/
+├── _protected.tsx               # layout — handles auth check
+└── _protected.protected-demo.tsx  # renders at /protected-demo
+```
+
+### The layout loader
+
+The `_protected.tsx` loader calls `getUserWithAccessToken()` on every request. This function returns the current user (refreshing the access token automatically if it is close to expiry) or `null` if there is no valid session.
+
+```typescript
+export async function loader(ctx: Route.LoaderArgs) {
+  const { user, cookie } = await getUserWithAccessToken(ctx);
+  const params = new URL(ctx.request.url).searchParams;
+  const sub = params.get("sub");
+
+  if (user && sub && sub !== user?.sub) {
+    const cookie = await destroySession(ctx);
+    return Response.json(
+      { user: null },
+      { headers: { "Set-Cookie": cookie } }
+    );
+  }
+
+  return Response.json(
+    { user },
+    { headers: cookie ? { "Set-Cookie": cookie } : {} }
+  );
+}
+```
+
+**`sub` mismatch handling:** Business NXT can pass a `?sub=<user-id>` query parameter to indicate which user should be active. If the `sub` in the URL does not match the `sub` in the current session, the layout destroys the session immediately so the correct user can log in.
+
+### What the layout renders
+
+- **Authenticated:** wraps the route in `<UserProvider>` and renders `<Outlet />`.
+- **Not authenticated:** renders `<LoginComponent>`, which opens the Visma Connect login flow in a popup window.
+
+## Creating a protected route
+
+<Steps>
+  <Step title="Create a new route file">
+    Add a file under `app/routes/` with the `_protected.` prefix. The part after the prefix becomes the URL path.
+
+    ```
+    app/routes/_protected.my-feature.tsx  →  /my-feature
+    ```
+  </Step>
+
+  <Step title="Export a default component">
+    Export a default React component. You do not need to add any auth checks — the layout handles that.
+
+    ```typescript
+    export default function MyFeature() {
+      return <main>My protected content</main>;
+    }
+  ```
+  </Step>
+
+  <Step title="Access the current user with useUser()">
+    Call `useUser()` inside your component to get the `UserInfo` object. The hook reads from the `UserProvider` set up by the layout, so it is always `UserInfo` (never `null`) inside a protected route.
+
+    ```typescript
+    import { useUser } from "~/hooks/useUser";
+
+    export default function MyFeature() {
+      const user = useUser();
+      return <p>Welcome, {user?.name}</p>;
+    }
+    ```
+  </Step>
+</Steps>
+
+## `useUser()` hook
+
+```typescript
+import { useUser } from "~/hooks/useUser";
+```
+
+Returns the `UserInfo` object for the currently authenticated user, or `null` if called outside of a `<UserProvider>`. Inside a `_protected.*` route this will always be the authenticated user.
+
+## Real example: `_protected.protected-demo.tsx`
+
+The template ships with a working protected route that demonstrates `useUser()`, the Business NXT selection API, and a GraphQL query:
+
+```typescript
+import {
+  SendMessage,
+  useEditStatus,
+  useSelection,
+} from "@business-nxt/app-messaging-react";
+import { Button } from "~/components/ui/button";
+import { useUser } from "~/hooks/useUser";
+import { useQuery } from "@tanstack/react-query";
+import { createGraphQLSDK } from "~/gql/createGraphQLSDK";
+
+export default function ProtectedDemo() {
+  const user = useUser();
+  const selection = useSelection();
+  const editStatus = useEditStatus();
+
+  const availableCompanies = useQuery({
+    queryKey: ["availableCompanies", user?.sub],
+    queryFn: async () => {
+      const sdk = createGraphQLSDK();
+      const companies = await sdk.getAvailableCompanies();
+      return companies.availableCompanies?.items;
+    },
+    enabled: !!user?.sub,
+  });
+
+  return (
+    <main className="flex p-4 flex-col gap-8">
+      <p>Welcome {user?.name}</p>
+      {selection && (
+        <Button
+          type="button"
+          disabled={editStatus?.editing}
+          onClick={async () => {
+            await SendMessage({
+              messageType: "refresh-data-request",
+              table: selection?.table,
+            });
+          }}
+        >
+          Refresh Data in {selection?.table}
+        </Button>
+      )}
+    </main>
+  );
+}
+```
+
+## `useEditStatus()` integration
+
+Business NXT runs your app in an iframe and communicates edit mode state via `@business-nxt/app-messaging-react`. The `_protected.tsx` layout uses `useEditStatus()` to disable pointer events and hide the UI while Business NXT is not in an active edit session:
+
+```typescript
+const editStatus = useEditStatus();
+
+// In the layout JSX:
+<div
+  className={cn("flex flex-1 flex-col h-screen", {
+    "pointer-events-none": editStatus?.editing,
+    "opacity-0": editStatus?.messageType !== "edit-session",
+  })}
+>
+```
+
+In your own protected routes you can use the same hook to read edit mode state and disable actions that should not run while Business NXT is editing:
+
+```typescript
+import { useEditStatus } from "@business-nxt/app-messaging-react";
+
+const editStatus = useEditStatus();
+
+<Button disabled={editStatus?.editing}>
+  Do something
+</Button>
+```

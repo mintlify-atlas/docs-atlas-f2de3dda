@@ -1,97 +1,49 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Business NXT App Template"
+description: "Build apps for Business NXT with React Router v7, Visma Connect authentication, and the Visma Gaia design system — deployed on Cloudflare Workers."
 ---
 
-## Setting up
+Welcome to the Business NXT React Router App Template. This starter gives you everything you need to build production-ready apps that embed inside Business NXT — complete with authentication, a component library, data fetching, and one-command deployment to Cloudflare.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Bootstrap your app and run it locally in under 5 minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Project structure" icon="folder-tree" href="/project-structure">
+    Understand how files and folders are organized
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Authentication" icon="lock" href="/auth/visma-connect">
+    Set up Visma Connect OAuth2 and protect your routes
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="UI Components" icon="palette" href="/components/overview">
+    Explore the Gaia design system components included out of the box
   </Card>
-</Columns>
+  <Card title="Data & API" icon="database" href="/data/graphql">
+    Query Business NXT data via GraphQL with auto-generated types
+  </Card>
+  <Card title="Deployment" icon="cloud" href="/deployment/cloudflare">
+    Deploy to Cloudflare Workers with a single command
+  </Card>
+</CardGroup>
 
-## Create beautiful pages
+## What's included
 
-Everything you need to create world-class documentation.
+The template combines a carefully chosen set of tools so you can focus on building features rather than plumbing:
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+- **React Router v7** — file-based routing with SSR on Cloudflare Workers
+- **Visma Connect** — OAuth2 + PKCE authentication with automatic token refresh
+- **Visma Gaia** — Visma's design system via `@vsn-ux/gaia-styles` and Tailwind CSS v4
+- **GraphQL** — typed client with `graphql-request` and `graphql-codegen`
+- **TanStack Query** — server-state management and caching
+- **Business NXT Messaging** — react to selection, edit mode, and data refresh events from the host app
+- **Cloudflare Workers** — edge deployment via Wrangler
 
-## Need inspiration?
+## Create a new app
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+Scaffold a new project from the template with a single command:
+
+```bash
+npx create-react-router@latest --template business-nxt/react-router-app-template
+```
+
+Then follow the [Quickstart](/quickstart) to configure authentication and start the dev server.

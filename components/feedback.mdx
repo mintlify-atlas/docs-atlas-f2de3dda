@@ -1,0 +1,205 @@
+---
+title: "Feedback components"
+description: "Alert, Badge, Progress, and Tooltip components for communicating status and information to users."
+---
+
+## Alert
+
+The `Alert` component renders a Gaia notification (`ga-notification`) with an optional semantic variant. Use it to surface contextual messages that require the user's attention.
+
+Sub-components `AlertTitle` and `AlertDescription` map to `ga-notification__title` and `ga-notification__description` respectively.
+
+```tsx
+import { Alert, AlertTitle, AlertDescription } from "~/components/ui/alert";
+
+<Alert variant="information">
+  <AlertTitle>Information</AlertTitle>
+  <AlertDescription>This is an information notification.</AlertDescription>
+</Alert>
+
+<Alert variant="success">
+  <AlertTitle>Success</AlertTitle>
+  <AlertDescription>Your changes have been saved successfully.</AlertDescription>
+</Alert>
+
+<Alert variant="warning">
+  <AlertTitle>Warning</AlertTitle>
+  <AlertDescription>Please review your input before proceeding.</AlertDescription>
+</Alert>
+
+<Alert variant="error">
+  <AlertTitle>Error</AlertTitle>
+  <AlertDescription>An error occurred while processing your request.</AlertDescription>
+</Alert>
+```
+
+### Props
+
+<ParamField body="variant" type="string" default="default">
+  Controls the semantic colour and icon of the notification.
+
+  - `default` — no modifier, uses the base `ga-notification` style
+  - `information` — `ga-notification--information`
+  - `success` — `ga-notification--success`
+  - `warning` — `ga-notification--warning`
+  - `error` — `ga-notification--error`
+</ParamField>
+
+<Note>
+  The `Alert` renders with `role="alert"` so screen readers announce the message immediately when it appears in the DOM.
+</Note>
+
+---
+
+## Badge
+
+`Badge` renders a small label using `ga-badge`. Two dimensions are controlled independently: the semantic `variant` (colour) and the `size` (text label vs. coloured dot).
+
+```tsx
+import { Badge } from "~/components/ui/badge";
+
+{/* Text badges */}
+<Badge variant="default" className="px-3 py-1.5">Default</Badge>
+<Badge variant="information" className="px-3 py-1.5">Information</Badge>
+<Badge variant="success" className="px-3 py-1.5">Success</Badge>
+<Badge variant="warning" className="px-3 py-1.5">Warning</Badge>
+<Badge variant="error" className="px-3 py-1.5">Error</Badge>
+<Badge variant="muted" className="px-3 py-1.5">Muted</Badge>
+
+{/* Dot badges */}
+<Badge variant="default" size="dot" />
+<Badge variant="information" size="dot" />
+<Badge variant="success" size="dot" />
+```
+
+### Props
+
+<ParamField body="variant" type="string" default="default">
+  Semantic colour of the badge.
+
+  - `default` — `ga-badge--default`
+  - `default-inverted` — `ga-badge--default-inverted`
+  - `muted` — `ga-badge--muted`
+  - `information` — `ga-badge--information`
+  - `success` — `ga-badge--success`
+  - `warning` — `ga-badge--warning`
+  - `error` — `ga-badge--error`
+  - `disabled` — `ga-badge--disabled`
+  - `disabled-inverted` — `ga-badge--disabled-inverted`
+</ParamField>
+
+<ParamField body="size" type="string" default="text">
+  Controls whether the badge renders as a labelled pill or a small coloured dot.
+
+  - `text` — `ga-badge--text` (default, shows children as label)
+  - `dot` — `ga-badge--dot` (renders as a coloured indicator dot, no text)
+</ParamField>
+
+---
+
+## Progress
+
+`Progress` renders a Gaia progress bar (`ga-progress`). It supports determinate values, semantic variants, and an indeterminate loading animation.
+
+```tsx
+import { Progress } from "~/components/ui/progress";
+
+{/* Determinate */}
+<Progress value={25} label="Loading (25%)" />
+<Progress value={50} label="Processing (50%)" />
+<Progress value={75} label="Almost there (75%)" variant="success" />
+<Progress value={100} label="Complete!" variant="success" />
+<Progress variant="error" value={30} label="Error occurred" />
+
+{/* Indeterminate */}
+<Progress indeterminate label="Loading..." />
+```
+
+### Props
+
+<ParamField body="value" type="number" default="0">
+  Current progress as a percentage (0–100). The bar's `transform: scaleX()` is derived from this value. Has no effect when `indeterminate` is `true`.
+</ParamField>
+
+<ParamField body="label" type="string">
+  Text rendered above the progress bar in a `ga-progress__label` element.
+</ParamField>
+
+<ParamField body="helper" type="string">
+  Text rendered below the progress bar in a `ga-progress__helper` element.
+</ParamField>
+
+<ParamField body="variant" type="string" default="default">
+  Semantic colour applied to the filled bar.
+
+  - `default` — no modifier
+  - `success` — `ga-progress--success`
+  - `error` — `ga-progress--error`
+</ParamField>
+
+<ParamField body="indeterminate" type="boolean">
+  When `true`, applies `ga-progress--indeterminate` and animates the bar continuously. The `value` prop is ignored.
+</ParamField>
+
+---
+
+## Tooltip
+
+Tooltips are composed from four primitives re-exported from `@radix-ui/react-tooltip`. Wrap your application (or a section of it) in `TooltipProvider`, then compose `Tooltip > TooltipTrigger > TooltipContent` for each tooltip.
+
+`TooltipContent` maps to `ga-tooltip` and applies a side-specific positioning modifier via the `side` prop. An optional `title` prop adds a `ga-tooltip__title` heading inside the content.
+
+```tsx
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "~/components/ui/tooltip";
+import { Button } from "~/components/ui/button";
+
+<TooltipProvider>
+  {/* Simple tooltip */}
+  <Tooltip>
+    <TooltipTrigger asChild>
+      <Button variant="secondary">Hover for tooltip (top)</Button>
+    </TooltipTrigger>
+    <TooltipContent side="top">
+      This is a tooltip on top
+    </TooltipContent>
+  </Tooltip>
+
+  {/* Tooltip with a title */}
+  <Tooltip>
+    <TooltipTrigger asChild>
+      <Button variant="secondary">Hover for tooltip (bottom)</Button>
+    </TooltipTrigger>
+    <TooltipContent side="bottom" title="Tooltip Title">
+      This tooltip has a title
+    </TooltipContent>
+  </Tooltip>
+</TooltipProvider>
+```
+
+### TooltipContent props
+
+<ParamField body="side" type="string" default="top">
+  Which side of the trigger the tooltip appears on. Maps to a Gaia positioning modifier.
+
+  - `top` — `ga-tooltip--top-center`
+  - `bottom` — `ga-tooltip--bottom-center`
+  - `left` — `ga-tooltip--left-center`
+  - `right` — `ga-tooltip--right-center`
+</ParamField>
+
+<ParamField body="title" type="string">
+  Optional heading text rendered at the top of the tooltip content in a `ga-tooltip__title` element.
+</ParamField>
+
+<ParamField body="sideOffset" type="number" default="4">
+  Distance in pixels between the trigger and the tooltip popup. Forwarded to the Radix `Content` primitive.
+</ParamField>
+
+<Tip>
+  Wrap the nearest common ancestor of all tooltips in a single `TooltipProvider` rather than adding one per tooltip.
+</Tip>

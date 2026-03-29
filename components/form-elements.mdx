@@ -1,0 +1,221 @@
+---
+title: "Form elements"
+description: "Input, Textarea, Checkbox, Radio, and Switch components for building forms."
+---
+
+All form components live in `app/components/ui/` and extend the corresponding native HTML element's prop interface, so every standard HTML attribute is accepted in addition to the Gaia-specific props documented below.
+
+## Input
+
+A single-line text field that maps to the `ga-input` Gaia class. Adds `ga-input--invalid` or `ga-input--success` modifiers when the corresponding boolean props are set.
+
+```tsx
+import { Input } from "~/components/ui/input";
+
+// Default
+<Input placeholder="Enter text..." />
+
+// Invalid state
+<Input invalid placeholder="Invalid input" />
+
+// Success state
+<Input success placeholder="Valid input" />
+```
+
+### Props
+
+<ParamField body="invalid" type="boolean">
+  Applies the `ga-input--invalid` modifier. Use to communicate a validation error to the user.
+</ParamField>
+
+<ParamField body="success" type="boolean">
+  Applies the `ga-input--success` modifier. Use to confirm that a field value has passed validation.
+</ParamField>
+
+<ParamField body="type" type="string">
+  Forwarded directly to the underlying `<input>` element (e.g. `"text"`, `"email"`, `"password"`).
+</ParamField>
+
+<Note>
+  `Input` extends `React.ComponentProps<"input">`, so all standard input attributes such as `placeholder`, `disabled`, `value`, `onChange`, and `ref` are fully supported.
+</Note>
+
+---
+
+## Textarea
+
+A multi-line text field mapped to `ga-text-area`. The `invalid` prop adds the `ga-text-area--invalid` modifier.
+
+```tsx
+import { Textarea } from "~/components/ui/textarea";
+
+// Default
+<Textarea placeholder="Enter longer text..." rows={4} />
+
+// Invalid state
+<Textarea invalid placeholder="Invalid textarea" />
+```
+
+### Props
+
+<ParamField body="invalid" type="boolean">
+  Applies the `ga-text-area--invalid` modifier.
+</ParamField>
+
+<Note>
+  `Textarea` extends `React.ComponentProps<"textarea">`. Attributes such as `rows`, `placeholder`, `disabled`, and `value` are forwarded to the underlying element.
+</Note>
+
+---
+
+## Checkbox
+
+A labelled checkbox built with the `ga-checkbox` pattern. The outer `<label>` element carries the Gaia class so the entire row is clickable.
+
+```tsx
+import { Checkbox } from "~/components/ui/checkbox";
+
+<Checkbox label="Option 1" />
+<Checkbox label="Option 2" defaultChecked />
+<Checkbox label="Option 3 (invalid)" invalid />
+```
+
+### Props
+
+<ParamField body="label" type="string">
+  Text rendered in a `<span className="ga-checkbox__label">` next to the checkbox marker. Omit to render a checkbox without a visible label.
+</ParamField>
+
+<ParamField body="invalid" type="boolean">
+  Applies the `ga-checkbox--invalid` modifier to the wrapping label element.
+</ParamField>
+
+<ParamField body="defaultChecked" type="boolean">
+  Sets the initial checked state (uncontrolled). Forwarded to the native `<input type="checkbox">`.
+</ParamField>
+
+<ParamField body="disabled" type="boolean">
+  Disables the checkbox. Forwarded to the native input element.
+</ParamField>
+
+<Tip>
+  The component renders check and indeterminate icons from `lucide-react` inside the marker span. The indeterminate icon is shown automatically when the native `indeterminate` property is set via a ref.
+</Tip>
+
+---
+
+## Radio / RadioGroup
+
+Individual radio buttons must be wrapped in a `RadioGroup` container, which applies the `ga-radio-group` class. Each `Radio` item renders a labelled radio button using the `ga-radio-button` pattern.
+
+```tsx
+import { Radio, RadioGroup } from "~/components/ui/radio-group";
+
+<RadioGroup className="gap-3">
+  <Radio name="radio-demo" label="Choice 1" value="1" />
+  <Radio name="radio-demo" label="Choice 2" value="2" defaultChecked />
+  <Radio name="radio-demo" label="Choice 3" value="3" />
+</RadioGroup>
+```
+
+### RadioGroup props
+
+`RadioGroup` accepts all `React.HTMLAttributes<HTMLDivElement>` props (e.g. `className`, `style`). It renders a `<div>` with `ga-radio-group` applied.
+
+### Radio props
+
+<ParamField body="name" type="string">
+  Shared `name` attribute that groups the radio buttons together. All radios in the same logical group must share the same value.
+</ParamField>
+
+<ParamField body="label" type="string">
+  Text rendered in a `<span className="ga-radio-button__label">` next to the marker. Omit for a label-less radio input.
+</ParamField>
+
+<ParamField body="value" type="string">
+  The value submitted with the form when this radio is selected. Forwarded to the underlying `<input type="radio">`.
+</ParamField>
+
+<ParamField body="invalid" type="boolean">
+  Applies the `ga-radio-button--invalid` modifier to the wrapping label element.
+</ParamField>
+
+<ParamField body="defaultChecked" type="boolean">
+  Sets the initial checked state (uncontrolled). Forwarded to the native input.
+</ParamField>
+
+---
+
+## Switch
+
+A toggle switch implemented as a styled `<input type="checkbox">` wrapped in a `<label>` with the `ga-switch` class.
+
+```tsx
+import { Switch } from "~/components/ui/switch";
+
+<Switch label="Enable feature" />
+<Switch label="Enabled by default" defaultChecked />
+<Switch label="Disabled switch" disabled />
+```
+
+### Props
+
+<ParamField body="label" type="string">
+  Text rendered in a `<span className="ga-switch__label">` to the right of the toggle. Omit for a label-less switch.
+</ParamField>
+
+<ParamField body="defaultChecked" type="boolean">
+  Sets the initial on/off state (uncontrolled). Forwarded to the native `<input type="checkbox">`.
+</ParamField>
+
+<ParamField body="disabled" type="boolean">
+  Disables the switch. Forwarded to the native input element.
+</ParamField>
+
+<ParamField body="invalid" type="boolean">
+  Applies the `ga-switch--invalid` modifier to the wrapping label element.
+</ParamField>
+
+---
+
+## Select
+
+A dropdown select built on `@radix-ui/react-select`. Compose `Select`, `SelectTrigger`, `SelectContent`, and `SelectItem` to build a fully accessible dropdown.
+
+```tsx
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "~/components/ui/select";
+
+<Select>
+  <SelectTrigger>
+    <SelectValue placeholder="Choose an option..." />
+  </SelectTrigger>
+  <SelectContent>
+    <SelectItem value="option-1">Option 1</SelectItem>
+    <SelectItem value="option-2">Option 2</SelectItem>
+    <SelectItem value="option-3">Option 3</SelectItem>
+  </SelectContent>
+</Select>
+```
+
+### Exports
+
+| Export | Description |
+|---|---|
+| `Select` | Root component (`SelectPrimitive.Root`) — controls open state and selected value |
+| `SelectTrigger` | Button that opens the dropdown. Accepts all Radix `Trigger` props. |
+| `SelectValue` | Displays the current selected value or a `placeholder` string |
+| `SelectContent` | Floating dropdown panel. `position` defaults to `"popper"`. |
+| `SelectItem` | Individual option item. Pass `value` and children as the label. |
+| `SelectGroup` | Groups related items together inside `SelectContent` |
+| `SelectLabel` | Optional heading for a `SelectGroup` |
+| `SelectSeparator` | Horizontal divider between groups or items |
+
+<Note>
+  The `Select` component uses standard Radix UI and Tailwind utility classes rather than Gaia modifier classes. You can customise it by editing `app/components/ui/select.tsx`.
+</Note>

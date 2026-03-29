@@ -1,0 +1,174 @@
+---
+title: "TanStack Query"
+description: "Client-side data fetching with TanStack Query v5 and the cross-tab state utilities."
+---
+
+The template uses [TanStack Query v5](https://tanstack.com/query/v5) for all client-side data fetching. Every GraphQL call goes through a `useQuery` hook whose `queryFn` calls `createGraphQLSDK()` to reach the `/api/graphql` proxy.
+
+## Basic usage pattern
+
+The following example is taken directly from `app/routes/_protected.protected-demo.tsx`:
+
+```tsx
+// app/routes/_protected.protected-demo.tsx
+import { useQuery } from "@tanstack/react-query";
+import { createGraphQLSDK } from "~/gql/createGraphQLSDK";
+import { useUser } from "~/hooks/useUser";
+
+export default function ProtectedDemo() {
+  const user = useUser();
+
+  const availableCompanies = useQuery({
+    queryKey: ["availableCompanies", user?.sub],
+    queryFn: async () => {
+      const sdk = createGraphQLSDK();
+      const companies = await sdk.getAvailableCompanies();
+      return companies.availableCompanies?.items;
+    },
+    enabled: !!user?.sub,
+  });
+
+  // availableCompanies.data is typed as the query result
+}
+```
+
+### Why `enabled: !!user?.sub`
+
+The `enabled` flag prevents TanStack Query from running the `queryFn` until a value is truthy. `user?.sub` is the authenticated user's subject identifier. Because the user object is loaded asynchronously from the session, it starts as `undefined`. Without `enabled: !!user?.sub` the query would fire before the session is available and return a 401.
+
+### queryKey design
+
+`["availableCompanies", user?.sub]` scopes the cached result to the specific user. If a different user logs in, TanStack Query treats the data as stale and refetches automatically.
+
+### createGraphQLSDK inside queryFn
+
+`createGraphQLSDK()` constructs a new `GraphQLClient` on every call (it is cheap) and returns the generated `Sdk`. Calling it inside `queryFn` keeps the client creation lazy and avoids issues with `window.location` being unavailable during SSR.
+
+---
+
+## Cross-tab hooks
+
+The template ships three hooks that handle state and storage across browser tabs and iframes. They are built on the browser's `BroadcastChannel` API using the shared channel name `"visma-app-sync"`.
+
+### useBroadcastChannel
+
+Low-level hook that wraps a singleton `BroadcastChannel` instance. All hook instances across the page share the same underlying channel to avoid resource duplication.
+
+```typescript
+import { useBroadcastChannel } from "~/hooks/useBroadcastChannel";
+```
+
+<ParamField path="options.actions" type="Record<string, (data: any) => void>" optional>
+  A map of message type strings to handler functions. Each handler receives an object with:
+  - `data` — the payload sent with the message
+  - `sender_id` — the nanoid of the sending hook instance
+  - `isOwnMessage` — `true` if the message originated from this same instance
+  - `sendReply(data)` — sends a reply message back to the original sender
+</ParamField>
+
+**Return values:**
+
+<ResponseField name="instance_id" type="string">
+  A nanoid that uniquely identifies this hook instance. Useful for filtering out your own messages.
+</ResponseField>
+
+<ResponseField name="postMessage" type="(type: string, data?: any, options?: PostMessageOptions) => void">
+  Sends a message to all other tabs and iframes subscribed to the `"visma-app-sync"` channel. Pass `options.delay` (in milliseconds) to defer the send.
+</ResponseField>
+
+**Example:**
+
+```tsx
+const { postMessage, instance_id } = useBroadcastChannel({
+  actions: {
+    revalidate: () => {
+      revalidate();
+    },
+  },
+});
+
+// Send a message to all other tabs
+postMessage("revalidate");
+```
+
+This exact pattern is used in `app/routes/_protected.tsx` to trigger a React Router revalidation across all open tabs after a token refresh.
+
+---
+
+### useSharedState
+
+Singleton state store synchronized across all hook instances in the current browsing context and broadcast to other tabs.
+
+```typescript
+import { useSharedState } from "~/hooks/useSharedState";
+```
+
+This hook has no parameters.
+
+**Return values:**
+
+<ResponseField name="state" type="any">
+  The current shared state value. All instances in the same browsing context always read the same value because they share a module-level singleton. Updated reactively via `useSyncExternalStore`.
+</ResponseField>
+
+<ResponseField name="setState" type="(data: any, options?: PostMessageOptions) => void">
+  Updates the shared state locally and broadcasts a `"set-state"` message to other tabs. Pass `options.delay` to defer both the local update and the broadcast.
+</ResponseField>
+
+<ResponseField name="postMessage" type="(type: string, data?: any, options?: PostMessageOptions) => void">
+  The raw `postMessage` from `useBroadcastChannel`. Use this when you need to send a message type other than `"set-state"`.
+</ResponseField>
+
+**Example:**
+
+```tsx
+const { state, setState } = useSharedState();
+
+// Read the current shared state
+console.log(state?.ui);
+
+// Update state and broadcast to other tabs
+setState({ ui: "compact" });
+```
+
+---
+
+### useStorageAccess
+
+Manages the [Storage Access API](https://developer.mozilla.org/en-US/docs/Web/API/Storage_Access_API) lifecycle for third-party cookie access inside an iframe. Business NXT embeds your app in an iframe, so cookies may be blocked by default in some browsers.
+
+```typescript
+import { useStorageAccess } from "~/hooks/useStorageAccess";
+```
+
+This hook has no parameters.
+
+**Return values:**
+
+<ResponseField name="status" type="StorageAccessStatus | null">
+  The raw status object returned by the internal `getStorageAccessStatus` utility. `null` while the initial check is in progress.
+</ResponseField>
+
+<ResponseField name="isLoading" type="boolean">
+  `true` while the access check or re-check is in progress.
+</ResponseField>
+
+<ResponseField name="storageWorks" type="boolean">
+  `true` when `hasAccess` is `true` and a live test of cookie read/write succeeded.
+</ResponseField>
+
+<ResponseField name="needsRequest" type="boolean">
+  `true` when a `requestStorageAccess()` call is required before cookies will work. Derived from `status.needsRequest`.
+</ResponseField>
+
+<ResponseField name="hasAccess" type="boolean">
+  `true` when the browser reports storage access is granted. Derived from `status.hasAccess`.
+</ResponseField>
+
+<ResponseField name="requestAccess" type="() => Promise<boolean>">
+  Calls `requestStorageAccess()` and re-checks status if access was granted. Returns `true` on success. Must be called from a user gesture (e.g., a button click).
+</ResponseField>
+
+<ResponseField name="recheckAccess" type="() => Promise<void>">
+  Re-runs the full access check without requesting new permissions. Useful after a navigation or focus event.
+</ResponseField>

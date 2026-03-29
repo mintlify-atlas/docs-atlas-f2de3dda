@@ -1,0 +1,85 @@
+{
+  "projectType": "framework",
+  "projectName": "Business NXT React Router App Template",
+  "projectDescription": "A starter template for building Business NXT apps using React Router v7, Visma Connect OAuth2, Cloudflare Workers, and the Visma Gaia design system.",
+  "theme": "luma",
+  "primaryColor": "#e70543",
+  "lightColor": "#ec4c77",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "project-structure"
+            ]
+          },
+          {
+            "group": "Authentication",
+            "pages": [
+              "auth/visma-connect",
+              "auth/protected-routes",
+              "auth/session-management"
+            ]
+          },
+          {
+            "group": "UI Components",
+            "pages": [
+              "components/overview",
+              "components/form-elements",
+              "components/feedback",
+              "components/layout"
+            ]
+          },
+          {
+            "group": "Data & API",
+            "pages": [
+              "data/graphql",
+              "data/tanstack-query",
+              "data/business-nxt-messaging"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/cloudflare",
+              "deployment/environment-variables",
+              "deployment/troubleshooting"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "React Router v7 with SSR on Cloudflare Workers",
+    "Visma Connect OAuth2 authentication with PKCE",
+    "Automatic token refresh with session management",
+    "Visma Gaia design system with Tailwind CSS v4",
+    "Business NXT app messaging integration (selection, edit mode)",
+    "GraphQL API integration with code generation",
+    "TanStack Query for client-side data fetching",
+    "Cross-tab state sync via BroadcastChannel API",
+    "Storage Access API support for iframe embedding",
+    "shadcn/ui-compatible component architecture"
+  ],
+  "publicApiSurface": [
+    "useBroadcastChannel(options) — cross-tab messaging hook",
+    "useSharedState() — synchronized state across tabs/iframes",
+    "useStorageAccess() — Storage Access API hook for iframe contexts",
+    "useUser() — access authenticated user info in components",
+    "createGraphQLSDK() — creates a typed GraphQL client",
+    "authenticator(context) — Visma Connect OAuth2 authenticator",
+    "getUser(context) — retrieve current user from session",
+    "getUserWithAccessToken(context) — get user with auto token refresh",
+    "VismaStrategy — OAuth2Strategy for Visma Connect",
+    "UserInfo — TypeScript type for authenticated user",
+    "Button, Badge, Card, Alert, Input, Textarea — UI components",
+    "Checkbox, Radio, Switch, Progress, Avatar, Tabs, Tooltip, Select — UI components"
+  ]
+}

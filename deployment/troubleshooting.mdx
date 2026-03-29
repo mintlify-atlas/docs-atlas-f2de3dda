@@ -1,0 +1,94 @@
+---
+title: "Troubleshooting"
+description: "Solutions for common issues when developing and deploying Business NXT apps."
+---
+
+<AccordionGroup>
+  <Accordion title="Self-signed certificate error on first visit">
+    During local development, the app uses `vite-plugin-mkcert` to generate a locally trusted self-signed certificate, enabling HTTPS at `https://app.localtest.me:5173`. Browsers require you to explicitly trust this certificate before it can be loaded inside an iframe (as Business NXT does).
+
+    **Fix:** Visit the app URL directly in your browser — not via the Business NXT embed URL — and accept or trust the self-signed certificate when prompted. After accepting, the app will load correctly inside the iframe.
+
+    The certificate is configured in `vite.config.ts`:
+
+    ```typescript
+    import mkcert from "vite-plugin-mkcert";
+
+    export default defineConfig(() => ({
+      plugins: [
+        // ...
+        mkcert(),
+      ],
+    }));
+    ```
+
+    <Note>
+      You only need to do this once per browser profile. After the certificate is trusted, subsequent visits inside the iframe will work without any extra steps.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Error: assets.directory does not exist when running pnpm dev">
+    When running `pnpm dev` (the Vite dev server), you may see the following error:
+
+    ```
+    UserError: The directory specified by the "assets.directory" field in your configuration file does not exist:
+    ```
+
+    This is a known bug in the Cloudflare miniflare Vite plugin. The plugin expects the `build/client` output directory to already exist before the first build.
+
+    **Fix:** Create the directory manually:
+
+    ```bash
+    mkdir -p build/client
+    ```
+
+    Then restart the dev server with `pnpm dev`.
+  </Accordion>
+
+  <Accordion title="Token refresh failures">
+    Access tokens are automatically refreshed when they are within 5 minutes of expiring. If token refresh fails, the app will log an error and the user will be signed out.
+
+    Common causes and fixes:
+
+    - **`offline_access` scope not enabled** — Token refresh requires the `offline_access` scope so that Visma Connect issues a refresh token. Verify this scope is enabled in your application settings on the [Visma Developer Portal](https://oauth.developers.visma.com/service-registry/).
+
+    - **Refresh token has expired** — If the refresh token itself has expired, the user must re-authenticate. Set a sensible refresh token expiry in your Visma Developer Portal settings (365 days is recommended).
+
+    When refresh fails, you will see the following in your Worker logs:
+
+    ```
+    Error refreshing token
+    ```
+
+    <Note>
+      The OAuth 2.0 scopes used by the app are `openid profile email offline_access business-graphql-api:access-group-based`. Confirm all of these are enabled for your Visma Connect application.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Sub mismatch: user is unexpectedly signed out">
+    Business NXT may pass a `sub` query parameter when embedding your app. If the `sub` in the URL does not match the `sub` of the currently authenticated session, the session is destroyed and the user is redirected to sign in again.
+
+    This is intentional behavior to prevent one user from viewing another user's data when Business NXT switches context (for example, when an administrator views the app on behalf of another user).
+
+    **What to expect:** The user will be redirected to the Visma Connect login page and must re-authenticate. After signing in, the session will be valid for the new `sub`.
+
+    <Warning>
+      Do not suppress or bypass the sub mismatch check. It is a security boundary that ensures session data always belongs to the correct user.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="Development URLs">
+    The following URLs are valid for local development and embed your locally running dev server inside the Business NXT shell:
+
+    | URL | Embedded app |
+    | --- | ------------ |
+    | `https://apps.bnxt.dev/localtest-5173/` | `https://app.localtest.me:5173` (Vite dev server) |
+    | `https://apps.bnxt.dev/localtest-3002/` | `https://app.localtest.me:3002` |
+
+    Use `https://apps.bnxt.dev/localtest-5173/` when running `pnpm dev`. The redirect URI you register in the Visma Developer Portal for local development should be:
+
+    ```
+    https://app.localtest.me:5173/auth/visma-connect/callback
+    ```
+  </Accordion>
+</AccordionGroup>

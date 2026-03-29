@@ -1,80 +1,133 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Scaffold a new Business NXT app, configure authentication, and run the dev server."
 ---
 
-## Get started in three steps
+<Steps>
+  <Step title="Scaffold the app">
+    Use `create-react-router` with the official template to bootstrap a new project:
 
-Get your documentation site running locally and make your first customization.
+    ```bash
+    npx create-react-router@latest --template business-nxt/react-router-app-template
+    ```
 
-### Step 1: Set up your local environment
+    This sets up a React Router v7 project pre-configured with Visma Connect authentication, the Gaia design system, GraphQL tooling, and Cloudflare Workers deployment.
+  </Step>
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Install dependencies">
+    The template enforces `pnpm` as the package manager. Install dependencies with:
 
-### Step 2: Deploy your changes
+    ```bash
+    pnpm install
+    ```
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    <Note>
+      Node.js 20 or later is required. The template uses `pnpm@9.6.0` and will reject other package managers via the `preinstall` script.
+    </Note>
+  </Step>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+  <Step title="Configure environment variables">
+    Create a `.dev.vars` file in the project root. This file is used by Wrangler during local development and is equivalent to Cloudflare Workers secrets:
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+    ```json
+    {
+      "SESSION_SECRET": "really secret",
+      "VISMA_CLIENT_ID": "",
+      "VISMA_CLIENT_SECRET": ""
+    }
+    ```
 
-### Step 3: Go live
+    | Variable | Description |
+    |---|---|
+    | `SESSION_SECRET` | A random string used to sign session cookies. Use a long, unpredictable value in production. |
+    | `VISMA_CLIENT_ID` | The client ID from your application in the Visma Developer Portal. |
+    | `VISMA_CLIENT_SECRET` | The client secret from your application in the Visma Developer Portal. |
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    <Warning>
+      Never commit `.dev.vars` to source control. It is already listed in `.gitignore`.
+    </Warning>
+  </Step>
+
+  <Step title="Set up your app in the Visma Developer Portal">
+    Go to the [Visma Developer Portal](https://oauth.developers.visma.com/service-registry/) and create a new web application. Configure it as follows:
+
+    - **Redirect URI** — set to `https://app.localtest.me:5173/auth/visma-connect/callback` for local development
+    - **Grant Type** — set to `Authorization Code with PKCE`
+    - **Offline Access** — enable this to receive refresh tokens
+    - **ID token returned in front-channel (Hybrid Flow)** — leave this **disabled**
+    - **Refresh token expiry** — set a sensible value; 365 days is recommended
+
+    Copy the client ID and secret into `.dev.vars`.
+
+    <Tip>
+      For more detail on the OAuth2 flow and how tokens are stored, see [Visma Connect authentication](/auth/visma-connect).
+    </Tip>
+  </Step>
+
+  <Step title="Start the dev server">
+    Run the development server:
+
+    ```bash
+    pnpm dev
+    ```
+
+    This starts Vite with the `cloudflareDevProxy` plugin, which emulates the Cloudflare Workers runtime locally. The app is served over HTTPS using a locally-trusted certificate generated by `vite-plugin-mkcert`.
+
+    The local development URLs for testing inside Business NXT are:
+
+    | URL | Embeds |
+    |---|---|
+    | `https://apps.bnxt.dev/localtest-5173/` | `https://app.localtest.me:5173` |
+    | `https://apps.bnxt.dev/localtest-3002/` | `https://app.localtest.me:3002` |
+
+    <Warning>
+      **Self-signed certificate issue** — because the dev server uses a locally-generated certificate, your browser will block it the first time it is loaded inside an iframe. Open `https://app.localtest.me:5173` directly in a new tab and accept the certificate, then return to the Business NXT embed URL.
+    </Warning>
+
+    If you see the error `UserError: The directory specified by the "assets.directory" field in your configuration file does not exist`, create the missing directory manually:
+
+    ```bash
+    mkdir -p build/client
+    ```
+
+    This is a known bug in the Cloudflare Miniflare Vite plugin.
+  </Step>
+</Steps>
+
+## Available scripts
+
+<CodeGroup>
+
+```bash dev
+pnpm dev
+```
+
+```bash build
+pnpm build
+```
+
+```bash deploy
+pnpm deploy
+```
+
+</CodeGroup>
+
+| Script | Command | Description |
+|---|---|---|
+| `dev` | `react-router dev` | Start the local Vite dev server with Cloudflare emulation |
+| `build` | `react-router build` | Build the app for production |
+| `deploy` | `react-router build && wrangler deploy` | Build and deploy to Cloudflare Workers |
+| `start` | `wrangler dev` | Run the production build locally with Wrangler |
+| `typecheck` | `react-router typegen && tsc -b --noEmit` | Generate route types and check TypeScript |
+| `codegen` | `graphql-codegen --config codegen.ts` | Regenerate GraphQL types after changing queries |
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Project structure" icon="folder-tree" href="/project-structure">
+    Understand how files and folders are organized
+  </Card>
+  <Card title="Authentication" icon="lock" href="/auth/visma-connect">
+    Learn how Visma Connect OAuth2 works in this template
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
